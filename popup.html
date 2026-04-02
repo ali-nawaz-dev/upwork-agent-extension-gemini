@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Upwork AI Agent</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f11;
+      --bg2: #18181c;
+      --bg3: #222228;
+      --border: rgba(255,255,255,0.08);
+      --border2: rgba(255,255,255,0.14);
+      --text: #f0f0f0;
+      --muted: #888;
+      --accent: #6EE7B7;
+      --accent2: #34d399;
+      --red: #f87171;
+      --amber: #fbbf24;
+      --blue: #60a5fa;
+      --purple: #a78bfa;
+    }
+
+    body {
+      width: 380px;
+      min-height: 500px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      font-size: 13px;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    .header {
+      padding: 16px 18px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+    }
+    .logo-icon {
+      width: 28px;
+      height: 28px;
+      background: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .logo-icon svg { width: 16px; height: 16px; }
+    .logo-text { font-size: 15px; font-weight: 700; letter-spacing: -0.3px; }
+    .logo-text span { color: var(--accent); }
+
+    .status-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg3);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px;
+      font-size: 11px;
+      font-family: 'DM Mono', monospace;
+      color: var(--muted);
+    }
+    .status-pill.active { color: var(--accent); border-color: rgba(110,231,183,0.2); }
+    .status-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .status-pill.active .status-dot {
+      background: var(--accent);
+      box-shadow: 0 0 6px var(--accent);
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+    }
+    .tab {
+      padding: 10px 0;
+      margin-right: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.15s;
+      letter-spacing: 0.3px;
+    }
+    .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+    /* Panels */
+    .panel { display: none; padding: 16px 18px; }
+    .panel.active { display: block; }
+
+    /* Stats row */
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .stat-card {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+    }
+    .stat-label { font-size: 10px; color: var(--muted); margin-bottom: 4px; font-family: 'DM Mono', monospace; text-transform: uppercase; letter-spacing: 0.5px; }
+    .stat-value { font-size: 20px; font-weight: 700; }
+    .stat-value.green { color: var(--accent); }
+    .stat-value.amber { color: var(--amber); }
+    .stat-value.red { color: var(--red); }
+
+    /* Toggle */
+    .agent-toggle {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+    .toggle-info { }
+    .toggle-label { font-size: 13px; font-weight: 600; margin-bottom: 2px; }
+    .toggle-sub { font-size: 11px; color: var(--muted); }
+    .switch { position: relative; display: inline-block; width: 40px; height: 22px; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .slider-sw {
+      position: absolute; inset: 0;
+      background: var(--bg3);
+      border: 1px solid var(--border2);
+      border-radius: 22px;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .slider-sw::before {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 2px; top: 2px;
+      background: var(--muted);
+      border-radius: 50%;
+      transition: 0.2s;
+    }
+    input:checked + .slider-sw { background: rgba(110,231,183,0.15); border-color: var(--accent); }
+    input:checked + .slider-sw::before { transform: translateX(18px); background: var(--accent); }
+
+    /* Activity feed */
+    .section-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      font-family: 'DM Mono', monospace;
+      margin-bottom: 10px;
+    }
+    .activity-list { display: flex; flex-direction: column; gap: 6px; }
+    .activity-item {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      gap: 10px;
+      align-items: flex-start;
+    }
+    .activity-icon {
+      width: 24px; height: 24px;
+      border-radius: 6px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 11px;
+    }
+    .activity-icon.sent { background: rgba(110,231,183,0.1); color: var(--accent); }
+    .activity-icon.skip { background: rgba(251,191,36,0.1); color: var(--amber); }
+    .activity-icon.alert { background: rgba(248,113,113,0.1); color: var(--red); }
+    .activity-body { flex: 1; min-width: 0; }
+    .activity-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .activity-meta { font-size: 11px; color: var(--muted); margin-top: 2px; font-family: 'DM Mono', monospace; }
+    .badge {
+      font-size: 10px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-weight: 600;
+      flex-shrink: 0;
+      align-self: center;
+      font-family: 'DM Mono', monospace;
+    }
+    .badge.sent { background: rgba(110,231,183,0.12); color: var(--accent); }
+    .badge.skip { background: rgba(251,191,36,0.12); color: var(--amber); }
+    .badge.alert { background: rgba(248,113,113,0.12); color: var(--red); }
+
+    /* Settings Form */
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-family: 'DM Mono', monospace;
+      margin-bottom: 6px;
+    }
+    .field input, .field textarea, .field select {
+      width: 100%;
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 12px;
+      padding: 9px 12px;
+      outline: none;
+      font-family: 'Syne', sans-serif;
+      transition: border-color 0.15s;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--accent);
+    }
+    .field textarea { resize: vertical; min-height: 80px; font-size: 12px; line-height: 1.5; }
+    .field select { cursor: pointer; }
+    .field .hint { font-size: 10px; color: var(--muted); margin-top: 5px; font-family: 'DM Mono', monospace; }
+
+    .connects-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .tags-input-wrap {
+      background: var(--bg2);
+      border: 1px solid var(--border2);
+      border-radius: 8px;
+      padding: 7px 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      cursor: text;
+      min-height: 38px;
+    }
+    .tags-input-wrap:focus-within { border-color: var(--accent); }
+    .tag-chip {
+      background: rgba(110,231,183,0.1);
+      color: var(--accent);
+      border-radius: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-family: 'DM Mono', monospace;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .tag-chip button {
+      background: none; border: none; color: var(--accent);
+      cursor: pointer; padding: 0; font-size: 13px; line-height: 1;
+    }
+    .tags-input-wrap input {
+      background: none; border: none; outline: none;
+      color: var(--text); font-size: 12px; font-family: 'Syne', sans-serif;
+      flex: 1; min-width: 80px; padding: 2px 0;
+    }
+
+    .save-btn {
+      width: 100%;
+      padding: 11px;
+      background: var(--accent);
+      color: #0a1a12;
+      border: none;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      transition: opacity 0.15s;
+      margin-top: 4px;
+    }
+    .save-btn:hover { opacity: 0.88; }
+    .save-btn:active { opacity: 0.75; }
+
+    .run-btn {
+      width: 100%;
+      padding: 11px;
+      background: transparent;
+      color: var(--accent);
+      border: 1px solid rgba(110,231,183,0.3);
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      font-family: 'Syne', sans-serif;
+      transition: all 0.15s;
+      margin-bottom: 12px;
+    }
+    .run-btn:hover { background: rgba(110,231,183,0.08); }
+
+    .empty-state {
+      text-align: center;
+      padding: 30px 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-family: 'DM Mono', monospace;
+    }
+    .empty-state svg { opacity: 0.3; margin-bottom: 8px; }
+
+    /* Logs */
+    .log-container {
+      background: var(--bg2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      line-height: 1.7;
+    }
+    .log-line { display: flex; gap: 8px; }
+    .log-time { color: var(--muted); flex-shrink: 0; }
+    .log-line.info .log-msg { color: #60a5fa; }
+    .log-line.success .log-msg { color: var(--accent); }
+    .log-line.warn .log-msg { color: var(--amber); }
+    .log-line.error .log-msg { color: var(--red); }
+
+    .divider { border: none; border-top: 1px solid var(--border); margin: 14px 0; }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 16 16" fill="none">
+        <path d="M8 2L10 6H14L11 9L12.5 13.5L8 11L3.5 13.5L5 9L2 6H6L8 2Z" fill="#0a1a12"/>
+      </svg>
+    </div>
+    <div class="logo-text">upwork<span>agent</span></div>
+  </div>
+  <div class="status-pill" id="statusPill">
+    <div class="status-dot"></div>
+    <span id="statusText">idle</span>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="dashboard">Dashboard</div>
+  <div class="tab" data-tab="settings">Settings</div>
+  <div class="tab" data-tab="logs">Logs</div>
+</div>
+
+<!-- DASHBOARD TAB -->
+<div class="panel active" id="tab-dashboard">
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Scanned</div>
+      <div class="stat-value" id="statScanned">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Applied</div>
+      <div class="stat-value green" id="statApplied">0</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Connects</div>
+      <div class="stat-value amber" id="statConnects">—</div>
+    </div>
+  </div>
+
+  <div class="agent-toggle">
+    <div class="toggle-info">
+      <div class="toggle-label">Auto-apply mode</div>
+      <div class="toggle-sub" id="toggleSub">Agent is paused</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="autoToggle" />
+      <span class="slider-sw"></span>
+    </label>
+  </div>
+
+  <button class="run-btn" id="runNowBtn">Run scan now</button>
+
+  <div class="section-title">Recent activity</div>
+  <div class="activity-list" id="activityList">
+    <div class="empty-state">
+      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="12" cy="12" r="10"/><path d="M12 8v4l3 3"/>
+      </svg>
+      <div>No activity yet</div>
+      <div>Run a scan to start</div>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS TAB -->
+<div class="panel" id="tab-settings">
+  <div class="field">
+    <label>Keywords / Skills</label>
+    <div class="tags-input-wrap" id="tagsWrap">
+      <input type="text" id="keywordInput" placeholder="Add keyword + Enter" />
+    </div>
+    <div class="hint">Press Enter to add each keyword</div>
+  </div>
+
+  <div class="field">
+    <label>Gemini API Key (Free)</label>
+    <input type="password" id="apiKey" placeholder="AIza..." />
+    <div class="hint">Get free key at aistudio.google.com — no credit card needed</div>
+  </div>
+
+  <div class="field">
+    <label>Notification Email</label>
+    <input type="email" id="notifEmail" placeholder="you@email.com" />
+    <div class="hint">Notified when connects run out</div>
+  </div>
+
+  <div class="connects-row">
+    <div class="field">
+      <label>Max Connects / Job</label>
+      <input type="number" id="maxConnects" placeholder="6" min="1" max="20" />
+    </div>
+    <div class="field">
+      <label>Min Job Score</label>
+      <input type="number" id="minScore" placeholder="70" min="0" max="100" />
+      <div class="hint">0–100, AI match score</div>
+    </div>
+  </div>
+
+  <div class="field">
+    <label>Proposal Template</label>
+    <textarea id="proposalTemplate" placeholder="Hi, I'm [Your Name]...&#10;&#10;I noticed you're looking for [SKILL]. I've helped similar clients [RESULT].&#10;&#10;[AI will personalize this for each job]"></textarea>
+    <div class="hint">Use [SKILL], [JOB_TITLE], [CLIENT_NAME] — AI fills in the rest</div>
+  </div>
+
+  <div class="field">
+    <label>Scan Interval</label>
+    <select id="scanInterval">
+      <option value="15">Every 15 minutes</option>
+      <option value="30" selected>Every 30 minutes</option>
+      <option value="60">Every hour</option>
+      <option value="120">Every 2 hours</option>
+    </select>
+  </div>
+
+  <button class="save-btn" id="saveBtn">Save settings</button>
+</div>
+
+<!-- LOGS TAB -->
+<div class="panel" id="tab-logs">
+  <div class="section-title">Agent logs</div>
+  <div class="log-container" id="logContainer">
+    <div class="log-line info"><span class="log-time">--:--</span><span class="log-msg">Waiting for first run...</span></div>
+  </div>
+  <hr class="divider" />
+  <button class="run-btn" id="clearLogsBtn" style="margin-bottom:0">Clear logs</button>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
